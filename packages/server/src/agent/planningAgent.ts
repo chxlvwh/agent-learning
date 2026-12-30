@@ -1,0 +1,62 @@
+import {
+    agentPlanSchema,
+    type AgentPlan,
+} from "./planSchema";
+import OpenAI from "openai";
+
+export async function createPlan(
+    goal: string
+): Promise<AgentPlan> {
+    const response = await client.chat.completions.create({
+        model: process.env.DEEPSEEK_MODEL!,
+        messages: [
+            {
+                role: "system",
+                content: `
+                    你是一个任务规划器。
+                    
+                    你的职责是：
+                    1. 分析用户目标。
+                    2. 将复杂目标拆分为合理的执行步骤。
+                    3. 每个步骤应该明确、可执行。
+                    4. 按照执行依赖确定步骤顺序。
+                    
+                    只返回 JSON，不要返回 Markdown。
+                    
+                    JSON 格式：
+                    {
+                      "goal": "用户目标",
+                      "steps": [
+                        {
+                          "id": 1,
+                          "description": "执行步骤",
+                          "status": "pending"
+                        }
+                      ]
+                    }
+                `,
+            },
+            {
+                role: "user",
+                content: goal,
+            },
+        ],
+        response_format: {
+            type: "json_object",
+        },
+        reasoning_effort: "high",
+    });
+
+    const content = response.choices[0].message.content;
+
+    if (!content) {
+        throw new Error("Planner 未返回计划");
+    }
+
+    return agentPlanSchema.parse(JSON.parse(content));
+}
+
+const client = new OpenAI({
+    apiKey: process.env.DEEPSEEK_API_KEY,
+    baseURL: process.env.DEEPSEEK_BASE_URL,
+});
