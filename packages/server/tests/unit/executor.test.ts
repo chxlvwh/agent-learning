@@ -235,4 +235,37 @@ describe("executePlan", () => {
         expect(runAgent).not.toHaveBeenCalled();
         expect(result.plan.steps[2].status).toBe("pending");
     });
+    it("Agent 被中断时应该保留 interrupted 状态并停止后续步骤", async () => {
+        const plan = {
+            goal: "完成一个多步骤任务",
+            steps: [
+                {
+                    id: 1,
+                    description: "执行第一步",
+                    status: "pending" as const,
+                },
+                {
+                    id: 2,
+                    description: "执行第二步",
+                    status: "pending" as const,
+                },
+            ],
+        };
+
+        vi.mocked(runAgent).mockResolvedValue({
+            status: "interrupted",
+            content: "",
+            toolCallsCount: 5,
+            toolLimitReached: true,
+            error: "工具调用次数达到上限",
+        });
+
+        const result = await executePlan(plan);
+
+        expect(result.plan.steps[0].status).toBe("interrupted");
+        expect(result.plan.steps[1].status).toBe("pending");
+        expect(result.interrupted).toBe(true);
+        expect(result.failedSteps).toBe(0);
+        expect(result.completedSteps).toBe(0);
+    });
 });

@@ -8,6 +8,7 @@ export const planStepSchema = z.object({
         "in_progress",
         "completed",
         "failed",
+        "interrupted",
     ]),
     result: z.string().optional(),
 });

@@ -2,8 +2,14 @@ import type { AgentPlan } from "./planSchema";
 import { runAgent } from "./agent";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
+export type ExecutionStatus =
+    | "completed"
+    | "failed"
+    | "interrupted";
+
 export type ExecutionResult = {
     plan: AgentPlan;
+    status: ExecutionStatus;
     completedSteps: number;
     failedSteps: number;
     interrupted: boolean;
@@ -69,11 +75,22 @@ export async function executePlan(
             ];
 
             const result = await runAgent({ messages });
-            if (result.status !== "completed") {
+
+            if (result.status === "interrupted") {
+                step.status = "interrupted";
+                step.result = result.error ?? "Agent 执行被中断";
+                interrupted = true;
+                break;
+            }
+
+            if (result.status === "failed") {
                 throw new Error(
-                    result.error ?? `Agent 执行未完成，状态：${result.status}`
+                    result.error ?? "Agent 执行失败"
                 );
             }
+
+            step.status = "completed";
+            step.result = result.content;
 
             step.status = "completed";
             step.result = result.content;
@@ -99,6 +116,11 @@ export async function executePlan(
 
     return {
         plan,
+        status: interrupted
+            ? "interrupted"
+            : failedSteps > 0
+                ? "failed"
+                : "completed",
         completedSteps,
         failedSteps,
         interrupted,
