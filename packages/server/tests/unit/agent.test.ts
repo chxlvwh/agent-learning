@@ -265,4 +265,91 @@ describe("runAgent", () => {
             toolErrorsCount: 1,
         });
     });
+    it("工具连续执行失败两次，模型放弃后应该返回 failed", async () => {
+        // 第一次模型响应：请求第一次工具调用。
+        mockCreate.mockResolvedValueOnce({
+            choices: [
+                {
+                    message: {
+                        role: "assistant",
+                        content: null,
+                        tool_calls: [
+                            {
+                                id: "call_1",
+                                type: "function",
+                                function: {
+                                    name: "calculate",
+                                    arguments: JSON.stringify({
+                                        a: 10,
+                                        b: 0,
+                                        operator: "/",
+                                    }),
+                                },
+                            },
+                        ],
+                    },
+                },
+            ],
+        } as never);
+
+        // 第二次模型响应：收到错误后再次调用工具，但仍使用错误参数。
+        mockCreate.mockResolvedValueOnce({
+            choices: [
+                {
+                    message: {
+                        role: "assistant",
+                        content: null,
+                        tool_calls: [
+                            {
+                                id: "call_2",
+                                type: "function",
+                                function: {
+                                    name: "calculate",
+                                    arguments: JSON.stringify({
+                                        a: 10,
+                                        b: 0,
+                                        operator: "/",
+                                    }),
+                                },
+                            },
+                        ],
+                    },
+                },
+            ],
+        } as never);
+
+        // 第三次模型响应：模型放弃，返回失败说明。
+        mockCreate.mockResolvedValueOnce({
+            choices: [
+                {
+                    message: {
+                        role: "assistant",
+                        content: "计算失败，无法完成任务。",
+                    },
+                },
+            ],
+        } as never);
+
+        // 两次工具调用都失败，验证错误不会被错误地抵消。
+        vi.mocked(executeTool).mockImplementation(() => {
+            throw new Error("除数不能为零");
+        });
+
+        const result = await runAgent({
+            messages: [
+                { role: "system", content: "你是一个计算助手。" },
+                { role: "user", content: "计算 10 / 0" },
+            ],
+        });
+
+        expect(executeTool).toHaveBeenCalledTimes(2);
+        expect(mockCreate).toHaveBeenCalledTimes(3);
+
+        expect(result).toMatchObject({
+            status: "failed",
+            content: "计算失败，无法完成任务。",
+            toolCallsCount: 2,
+            toolErrorsCount: 2,
+        });
+    });
 });
