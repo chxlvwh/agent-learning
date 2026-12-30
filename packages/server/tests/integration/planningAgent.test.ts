@@ -7,6 +7,11 @@ describe("planningAgent", () => {
             "获取当前时间，并计算距离今天晚上 18:30 还有多少分钟"
         );
 
+        console.log(
+            "Planner 生成的计划：",
+            JSON.stringify(plan, null, 2)
+        );
+
         expect(plan.goal).toBeTruthy();
         expect(plan.steps.length).toBeGreaterThan(0);
 

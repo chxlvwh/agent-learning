@@ -1,8 +1,17 @@
-import {
-    agentPlanSchema,
-    type AgentPlan,
-} from "./planSchema";
+import {type AgentPlan, agentPlanSchema,} from "./planSchema";
 import OpenAI from "openai";
+import {executePlan} from "./executor";
+
+export async function runPlanningAgent(
+    goal: string,
+    dependencies = {
+        createPlan,
+        executePlan,
+    }
+) {
+    const plan = await dependencies.createPlan(goal);
+    return dependencies.executePlan(plan);
+}
 
 export async function createPlan(
     goal: string
