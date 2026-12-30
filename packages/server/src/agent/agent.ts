@@ -22,10 +22,24 @@ type AgentOptions = {
     messages: ChatCompletionMessageParam[];
 };
 
-export async function runAgent({
-                                   messages,
-                               }: AgentOptions): Promise<string> {
+export type AgentStatus =
+    | "completed"
+    | "failed"
+    | "interrupted";
+
+export type AgentResult = {
+    status: AgentStatus;
+    content: string;
+    toolCallsCount: number;
+    toolLimitReached: boolean;
+    error?: string;
+};
+
+export async function runAgent(
+    { messages }: AgentOptions
+): Promise<AgentResult> {
     let totalToolCalls = 0;
+    let toolLimitReached = false;
 
     for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
         // 每次请求模型前，重新裁剪上下文
@@ -46,7 +60,12 @@ export async function runAgent({
 
         // 没有工具调用，说明 Agent 已经完成任务
         if (!assistantMessage.tool_calls?.length) {
-            return assistantMessage.content ?? "";
+            return {
+                status: "completed",
+                content: assistantMessage.content ?? "",
+                toolCallsCount: totalToolCalls,
+                toolLimitReached: false,
+            };
         }
 
         const toolCalls = assistantMessage.tool_calls;
@@ -63,15 +82,22 @@ export async function runAgent({
 
             // 限制单轮工具调用数量
             if (index >= MAX_TOOLS_PER_ROUND) {
-                result = JSON.stringify({
+                return {
+                    status: "interrupted",
+                    content: "",
+                    toolCallsCount: totalToolCalls,
+                    toolLimitReached: true,
                     error: `单轮最多允许调用 ${MAX_TOOLS_PER_ROUND} 个工具`,
-                });
-            }
+                };
             // 限制整个任务的工具执行次数
-            else if (totalToolCalls >= MAX_TOTAL_TOOL_CALLS) {
-                result = JSON.stringify({
+            } else if (totalToolCalls >= MAX_TOTAL_TOOL_CALLS) {
+                return {
+                    status: "interrupted",
+                    content: "",
+                    toolCallsCount: totalToolCalls,
+                    toolLimitReached: true,
                     error: `整个任务最多允许执行 ${MAX_TOTAL_TOOL_CALLS} 次工具`,
-                });
+                };
             } else {
                 totalToolCalls++;
 
@@ -99,7 +125,11 @@ export async function runAgent({
         }
     }
 
-    throw new Error(
-        `Agent 超过最大模型请求轮数 ${MAX_ITERATIONS}，已停止`
-    );
+    return {
+        status: "interrupted",
+        content: "",
+        toolCallsCount: totalToolCalls,
+        toolLimitReached: false,
+        error: `Agent 超过最大模型请求轮数 ${MAX_ITERATIONS}，已停止`,
+    };
 }

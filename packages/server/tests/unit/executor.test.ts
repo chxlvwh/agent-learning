@@ -2,7 +2,12 @@ import { describe, it, expect, vi } from "vitest";
 import { runAgent } from "../../src/agent/agent";
 
 vi.mock("../../src/agent/agent", () => ({
-    runAgent: vi.fn().mockResolvedValue("当前时间是 15:30"),
+    runAgent: vi.fn().mockResolvedValue({
+        content: "当前时间是 15:30",
+        toolCallsCount: 1,
+        toolLimitReached: false,
+        status: "completed",
+    })
 }));
 
 import { executePlan } from "../../src/agent/executor";
@@ -88,8 +93,18 @@ describe("executePlan", () => {
     });
     it("应该将前面步骤的执行结果传递给后续步骤", async () => {
         vi.mocked(runAgent)
-            .mockResolvedValueOnce("当前时间是 15:30")
-            .mockResolvedValueOnce("距离 18:30 还有 180 分钟");
+            .mockResolvedValueOnce({
+                content: "当前时间是 15:30",
+                toolCallsCount: 1,
+                toolLimitReached: false,
+                status: "completed",
+            })
+            .mockResolvedValueOnce({
+                content: "距离 18:30 还有 180 分钟",
+                toolCallsCount: 1,
+                toolLimitReached: false,
+                status: "completed",
+        });
 
         const plan = {
             goal: "获取当前时间并计算剩余分钟数",
@@ -117,9 +132,12 @@ describe("executePlan", () => {
         );
     });
     it("应该跳过已完成步骤，并将其结果传递给后续步骤", async () => {
-        vi.mocked(runAgent).mockResolvedValueOnce(
-            "距离 18:30 还有 180 分钟"
-        );
+        vi.mocked(runAgent).mockResolvedValueOnce({
+            content: "距离 18:30 还有 180 分钟",
+            toolCallsCount: 1,
+            toolLimitReached: false,
+            status: "completed",
+        });
 
         const plan = {
             goal: "获取时间并计算剩余分钟数",

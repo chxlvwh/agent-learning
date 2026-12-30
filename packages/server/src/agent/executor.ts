@@ -53,6 +53,13 @@ export async function executePlan(
                                                 : "暂无历史执行结果"}
                         
                         请结合历史结果完成当前任务。
+                        请遵守以下执行规则：
+
+                        1. 当前步骤需要获取实时数据时，必须调用对应工具。
+                        2. 当前步骤需要进行数学计算时，必须调用 calculate 工具。
+                        3. 必须优先使用之前步骤的真实执行结果，不得自行编造数据。
+                        4. 如果无法完成当前步骤，应明确说明原因，不得假装成功。
+                        5. 只完成当前步骤，不要提前执行后续步骤。
                     `,
                 },
                 {
@@ -62,11 +69,17 @@ export async function executePlan(
             ];
 
             const result = await runAgent({ messages });
+            if (result.status !== "completed") {
+                throw new Error(
+                    result.error ?? `Agent 执行未完成，状态：${result.status}`
+                );
+            }
 
             step.status = "completed";
-            step.result = result;
+            step.result = result.content;
+
             executionHistory.push(
-                `步骤 ${step.id}：${step.description}\n执行结果：${result}`
+                `步骤 ${step.id}：${step.description}\n执行结果：${result.content}`
             );
 
             completedSteps++;

@@ -82,7 +82,7 @@ app.post("/chat", async (req, res) => {
         await addMessage(
             conversationId,
             "assistant",
-            reply
+            reply.content
         );
 
         // 7. 返回结果
