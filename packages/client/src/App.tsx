@@ -1,5 +1,7 @@
-
+import { createConversation } from "./api/conversation";
 import { useState } from "react";
+import { streamChat } from "./api/chat";
+import ReactMarkdown from "react-markdown";
 import {
   Plus,
   Send,
@@ -15,24 +17,92 @@ type Message = {
 };
 
 function App() {
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const [isSending, setIsSending] = useState(false);
 
-  function handleSend() {
-    const content = input.trim();
+  async function handleNewChat() {
+    if (isCreating) return;
 
-    if (!content) return;
+    try {
+      setIsCreating(true);
 
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: Date.now(),
-        role: "user",
-        content,
-      },
-    ]);
+      const id = await createConversation();
 
-    setInput("");
+      setConversationId(id);
+      setMessages([]);
+      setInput("");
+    } catch (error) {
+      console.error(error);
+      alert("创建会话失败，请检查后端服务");
+    } finally {
+      setIsCreating(false);
+    }
+  }
+
+  async function handleSend() {
+    const message = input.trim();
+
+    if (!message || isSending) return;
+
+    try {
+      setIsSending(true);
+      setInput("");
+
+      // 如果当前没有会话，先创建一个
+      let currentConversationId = conversationId;
+
+      if (!currentConversationId) {
+        currentConversationId = await createConversation();
+        setConversationId(currentConversationId);
+      }
+
+      // 添加用户消息
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now(),
+          role: "user",
+          content: message,
+        },
+      ]);
+
+// 创建空的 AI 消息
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now() + 1,
+          role: "assistant",
+          content: "",
+        },
+      ]);
+
+      // 请求后端，并逐段更新 AI 消息
+      await streamChat(
+          currentConversationId,
+          message,
+          (chunk) => {
+            setMessages((prev) => {
+              const updated = [...prev];
+              const lastMessage = updated[updated.length - 1];
+
+              updated[updated.length - 1] = {
+                ...lastMessage,
+                content: lastMessage.content + chunk,
+              };
+
+              return updated;
+            });
+          },
+      );
+    } catch (error) {
+      console.error(error);
+      alert("发送消息失败，请检查服务状态");
+    } finally {
+      setIsSending(false);
+    }
   }
 
   return (
@@ -48,7 +118,11 @@ function App() {
             </button>
           </div>
 
-          <button className="new-chat-button">
+          <button
+              className="new-chat-button"
+              onClick={handleNewChat}
+              disabled={isCreating}
+          >
             <Plus size={18} />
             <span>新建对话</span>
           </button>
@@ -86,7 +160,19 @@ function App() {
                       >
                         <div className="message-body">
                           <div className="message-text">
-                            {message.content}
+                            {message.role === "assistant" ? (
+                                message.content ? (
+                                    <ReactMarkdown>{message.content}</ReactMarkdown>
+                                ) : isSending ? (
+                                    <div className="typing-indicator">
+                                      <span />
+                                      <span />
+                                      <span />
+                                    </div>
+                                ) : null
+                            ) : (
+                                message.content
+                            )}
                           </div>
                         </div>
                       </div>
@@ -112,7 +198,7 @@ function App() {
               <button
                   className="send-button"
                   onClick={handleSend}
-                  disabled={!input.trim()}
+                  disabled={isSending || !input.trim()}
                   title="发送消息"
               >
                 <Send size={18} />

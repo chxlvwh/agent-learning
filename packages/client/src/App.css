@@ -148,23 +148,18 @@
   margin: 0 auto;
 }
 
-
 .message {
   display: flex;
   gap: 14px;
   margin-bottom: 28px;
   max-width: 85%;
+  text-align: left;
 }
 
 .message.user {
   flex-direction: row-reverse;
   margin-left: auto;
 }
-
-.message.assistant {
-  margin-right: auto;
-}
-
 .message-avatar {
   display: grid;
   place-items: center;
@@ -186,9 +181,15 @@
   border-top-right-radius: 4px;
 }
 
+.message.assistant {
+  margin-right: auto;
+}
+
+
 .message.assistant .message-body {
   padding-left: 0;
   background: transparent;
+  text-align: left;
 }
 
 .message-role {
@@ -275,4 +276,43 @@
   .input-area {
     padding: 12px 14px 18px;
   }
+}
+.typing-indicator {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+}
+
+.typing-indicator span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #999;
+  animation: typing 1.2s infinite ease-in-out;
+}
+
+.typing-indicator span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.typing-indicator span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes typing {
+  0%, 60%, 100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+}
+
+.send-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
