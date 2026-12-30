@@ -83,6 +83,7 @@ Configure the following variables in `.env`:
 | `PORT` | Backend server port |
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SECRET_KEY` | Supabase secret key |
+| `MAX_CONTEXT_TOKENS` | Maximum context token budget |
 
 ### 4. Run the Backend
 
