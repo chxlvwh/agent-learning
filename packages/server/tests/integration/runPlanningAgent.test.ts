@@ -16,6 +16,8 @@ describe("runPlanningAgent integration", () => {
         expect(result.plan.steps.length).toBeGreaterThan(0);
         expect(result.completedSteps).toBeGreaterThan(0);
         expect(result.failedSteps).toBe(0);
+        // 完整任务集成测试必须验证所有步骤成功完成，不能把中断当作成功。
+        expect(result.status).toBe("completed");
         expect(result.interrupted).toBe(false);
     }, 120_000);
 });

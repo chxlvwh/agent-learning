@@ -44,6 +44,13 @@ export async function executePlan(
             break;
         }
 
+        // 中断的步骤允许重试。
+        // 当前不支持步骤内部断点恢复，因此重试会从步骤开头重新执行。
+        if (step.status === "interrupted") {
+            step.status = "pending";
+        }
+
+        // 将步骤标记为正在执行，随后交给 Agent 处理。
         step.status = "in_progress";
 
         try {
@@ -61,11 +68,13 @@ export async function executePlan(
                         请结合历史结果完成当前任务。
                         请遵守以下执行规则：
 
-                        1. 当前步骤需要获取实时数据时，必须调用对应工具。
-                        2. 当前步骤需要进行数学计算时，必须调用 calculate 工具。
-                        3. 必须优先使用之前步骤的真实执行结果，不得自行编造数据。
-                        4. 如果无法完成当前步骤，应明确说明原因，不得假装成功。
-                        5. 只完成当前步骤，不要提前执行后续步骤。
+                        1. 执行当前步骤前，必须先检查之前步骤的执行结果。
+                        2. 如果历史结果已经包含当前步骤所需的数据，直接复用，不得重复调用工具获取相同数据。
+                        3. 当前步骤需要获取历史结果中不存在的实时数据时，必须调用对应工具。
+                        4. 当前步骤需要进行数学计算时，必须调用 calculate 工具。
+                        5. 必须优先使用之前步骤的真实执行结果，不得自行编造数据。
+                        6. 如果无法完成当前步骤，应明确说明原因，不得假装成功。
+                        7. 只完成当前步骤，不要提前执行后续步骤。
                     `,
                 },
                 {
@@ -89,9 +98,7 @@ export async function executePlan(
                 );
             }
 
-            step.status = "completed";
-            step.result = result.content;
-
+            // Agent 正常完成后，保存步骤状态和执行结果。
             step.status = "completed";
             step.result = result.content;
 
