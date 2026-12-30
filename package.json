@@ -1,4 +1,3 @@
-
 {
     "name": "agent-learning",
     "version": "1.0.0",
@@ -6,6 +5,9 @@
     "scripts": {
         "dev:server": "pnpm --filter server dev",
         "build:server": "pnpm --filter server build",
-        "start:server": "pnpm --filter server start"
+        "start:server": "pnpm --filter server start",
+        "dev:client": "pnpm --filter client dev",
+        "build:client": "pnpm --filter client build",
+        "lint:client": "pnpm --filter client lint"
     }
 }
