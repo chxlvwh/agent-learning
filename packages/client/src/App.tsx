@@ -2,6 +2,7 @@ import { createConversation } from "./api/conversation";
 import { useState } from "react";
 import { streamChat } from "./api/chat";
 import ReactMarkdown from "react-markdown";
+import AuthGate from "./AuthGate";
 import {
   Plus,
   Send,
@@ -106,7 +107,8 @@ function App() {
   }
 
   return (
-      <div className="app">
+      <AuthGate>
+        <div className="app">
         <aside className="sidebar">
           <div className="sidebar-header">
             <div className="brand">
@@ -210,6 +212,7 @@ function App() {
           </footer>
         </main>
       </div>
+      </AuthGate>
   );
 }
 

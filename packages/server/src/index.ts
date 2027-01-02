@@ -4,9 +4,10 @@ import cors from "cors";
 import type { Message } from "./conversations";
 import { streamChatWithLLM } from "./chat";
 import { runAgent } from "./agent/agent";
+import { authenticateUser } from "./middleware/auth";
 import {
     createConversation,
-    getConversation,
+    getConversationForUser,
     addMessage,
     getMessages,
 } from "./repositories/conversationRepository";
@@ -17,9 +18,14 @@ app.use(cors());
 app.use(express.json());
 
 // 创建会话
-app.post("/conversations", async (_req, res) => {
+app.post("/conversations", authenticateUser, async (req, res) => {
     try {
-        const conversation = await createConversation();
+        if (!req.userId) {
+            res.status(401).json({ error: "Unauthorized" });
+            return;
+        }
+
+        const conversation = await createConversation(req.userId);
 
         res.status(201).json({
             conversationId: conversation.id,
@@ -34,7 +40,7 @@ app.post("/conversations", async (_req, res) => {
 });
 
 // 发送消息
-app.post("/chat", async (req, res) => {
+app.post("/chat", authenticateUser, async (req, res) => {
     try {
         const { conversationId, message } = req.body;
 
@@ -48,8 +54,24 @@ app.post("/chat", async (req, res) => {
             });
         }
 
-        // 1. 检查会话是否存在
-        await getConversation(conversationId);
+        // 1. 验证当前用户，并检查会话归属。
+        if (!req.userId) {
+            return res.status(401).json({
+                error: "Unauthorized",
+            });
+        }
+
+        // 查询不到会话时，说明会话不存在或不属于当前用户。
+        const conversation = await getConversationForUser(
+            conversationId,
+            req.userId,
+        );
+
+        if (!conversation) {
+            return res.status(404).json({
+                error: "会话不存在",
+            });
+        }
 
         // 2. 保存用户消息
         await addMessage(
@@ -100,24 +122,37 @@ app.post("/chat", async (req, res) => {
     }
 });
 
-app.post("/chat/stream", async (req, res) => {
+app.post("/chat/stream", authenticateUser, async (req, res) => {
     try {
         const { conversationId, message } = req.body;
 
-        if (!conversationId || !message) {
-            res.status(400).json({
-                error: "conversationId 和 message 不能为空",
+        if (
+            typeof conversationId !== "string" ||
+            typeof message !== "string" ||
+            !message.trim()
+        ) {
+            return res.status(400).json({
+                error: "conversationId 和 message 是必填项",
             });
-            return;
         }
 
-        const conversation = await getConversation(conversationId);
+        // 验证当前用户，并检查会话归属。
+        if (!req.userId) {
+            return res.status(401).json({
+                error: "Unauthorized",
+            });
+        }
+
+        // 查询不到会话时，说明会话不存在或不属于当前用户。
+        const conversation = await getConversationForUser(
+            conversationId,
+            req.userId,
+        );
 
         if (!conversation) {
-            res.status(404).json({
+            return res.status(404).json({
                 error: "会话不存在",
             });
-            return;
         }
 
         // 保存用户消息
